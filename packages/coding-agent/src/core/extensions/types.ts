@@ -1804,16 +1804,6 @@ export interface ExtensionAPI {
 	/** Append a custom entry to the session for state persistence (not sent to LLM). */
 	appendEntry<T = unknown>(customType: string, data?: T): void;
 
-	replaceTranscript(
-		messages: AgentMessage[],
-		options?: {
-			reason?: string;
-			details?: unknown;
-			source?: string;
-			deliverAs?: "steer" | "followUp" | "nextTurn";
-		},
-	): void;
-
 	/**
 	 * Record model usage that the session's own messages do not carry, such as a subagent's run in its
 	 * own session. Session totals and the footer count it; it is not sent to the LLM.
@@ -2186,16 +2176,6 @@ export type SendUserMessageHandler = (
 
 export type AppendEntryHandler = <T = unknown>(customType: string, data?: T) => void;
 
-export type ReplaceTranscriptHandler = (
-	messages: AgentMessage[],
-	options?: {
-		reason?: string;
-		details?: unknown;
-		source?: string;
-		deliverAs?: "steer" | "followUp" | "nextTurn";
-	},
-) => void;
-
 /** Usage recorded with `pi.appendUsage()`: `kind` names its source (e.g. "subagent"), `note` qualifies it. */
 export type UsageRecord = Pick<UsageEntry, "kind" | "provider" | "model" | "usage" | "note">;
 
@@ -2284,7 +2264,6 @@ export interface ExtensionActions {
 	sendMessage: SendMessageHandler;
 	sendUserMessage: SendUserMessageHandler;
 	appendEntry: AppendEntryHandler;
-	replaceTranscript: ReplaceTranscriptHandler;
 	appendUsage: AppendUsageHandler;
 	setSessionName: SetSessionNameHandler;
 	getSessionName: GetSessionNameHandler;

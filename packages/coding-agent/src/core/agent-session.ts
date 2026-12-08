@@ -412,20 +412,6 @@ export function resolveTreeNavigationTarget(entry: SessionEntry): TreeNavigation
 // AgentSession Class
 // ============================================================================
 
-export type TranscriptDeliverAs = "steer" | "followUp" | "nextTurn";
-
-export interface TranscriptReplacementOptions {
-	reason?: string;
-	details?: unknown;
-	source?: string;
-}
-
-const TRANSCRIPT_DELIVERY_ORDER: Record<TranscriptDeliverAs, number> = {
-	steer: 0,
-	followUp: 1,
-	nextTurn: 2,
-};
-
 /**
  * Index of the model to cycle to, or undefined when there is nothing to switch to.
  * When the current model is not in the list (currentIndex -1), forward picks the first
@@ -466,9 +452,6 @@ export class AgentSession {
 	private _queuedMessagesWithImages = new WeakSet<AgentMessage>();
 	/** Messages queued to be included with the next user prompt as context ("asides"). */
 	private _pendingNextTurnMessages: CustomMessage[] = [];
-	private _pendingTranscriptReplacement:
-		| { messages: AgentMessage[]; deliverAs: TranscriptDeliverAs; options?: TranscriptReplacementOptions }
-		| undefined;
 	/** Context-only custom messages queued during a run, flushed once the current turn's tool results are in. */
 	private _pendingCustomMessages: CustomMessage[] = [];
 
@@ -1302,7 +1285,6 @@ export class AgentSession {
 		// handlers queued.
 		if (event.type === "turn_end") {
 			this._flushPendingCustomMessages();
-			this._flushPendingTranscriptReplacement("steer");
 		}
 	};
 
@@ -2039,7 +2021,6 @@ export class AgentSession {
 			this._runSystemPromptOptions = undefined;
 			this._flushPendingBashMessages();
 			this._flushPendingCustomMessages();
-			this._flushPendingTranscriptReplacement("followUp");
 			await this._emitAgentSettled();
 		}
 	}
@@ -2253,7 +2234,6 @@ export class AgentSession {
 				await this._queuePrompt(prepared.text, prepared.images, options);
 				return;
 			}
-			this._flushPendingTranscriptReplacement("nextTurn");
 			await this._validateModelAndAuth();
 		} finally {
 			this._promptPreflightCount--;
@@ -2589,33 +2569,6 @@ export class AgentSession {
 		this._refreshFinalizedContext();
 		this._emit({ type: "message_start", message: appMessage });
 		this._emit({ type: "message_end", message: appMessage });
-	}
-
-	async replaceTranscript(
-		messages: AgentMessage[],
-		options?: TranscriptReplacementOptions & { deliverAs?: TranscriptDeliverAs },
-	): Promise<void> {
-		const deliverAs = options?.deliverAs ?? "steer";
-		if (!this.isStreaming && deliverAs !== "nextTurn") {
-			this._applyTranscriptReplacement(messages, options);
-			return;
-		}
-		this._pendingTranscriptReplacement = { messages, deliverAs, ...(options === undefined ? {} : { options }) };
-	}
-
-	private _applyTranscriptReplacement(messages: AgentMessage[], options?: TranscriptReplacementOptions): void {
-		const entryId = this.sessionManager.appendTranscript(messages, options);
-		this.agent.state.messages = messages;
-		const entry = this.sessionManager.getEntry(entryId);
-		if (entry) this._emit({ type: "entry_appended", entry });
-	}
-
-	private _flushPendingTranscriptReplacement(at: TranscriptDeliverAs): void {
-		const pending = this._pendingTranscriptReplacement;
-		if (pending === undefined) return;
-		if (TRANSCRIPT_DELIVERY_ORDER[pending.deliverAs] > TRANSCRIPT_DELIVERY_ORDER[at]) return;
-		this._pendingTranscriptReplacement = undefined;
-		this._applyTranscriptReplacement(pending.messages, pending.options);
 	}
 
 	/**
@@ -3676,15 +3629,6 @@ export class AgentSession {
 					if (entry) {
 						this._emit({ type: "entry_appended", entry });
 					}
-				},
-				replaceTranscript: (messages, options) => {
-					this.replaceTranscript(messages, options).catch((err) => {
-						runner.emitError({
-							extensionPath: "<runtime>",
-							event: "replace_transcript",
-							error: err instanceof Error ? err.message : String(err),
-						});
-					});
 				},
 				appendUsage: ({ kind, provider, model, usage, note }) => {
 					const entry = this.sessionManager.appendUsage(kind, provider, model, usage, note);
