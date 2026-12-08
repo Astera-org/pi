@@ -12,7 +12,7 @@ It was added in this fork's own commit history, and `packages/ai` is the only pa
 
 ## How this differs from upstream day-to-day
 
-For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`), not runtime changes.
+For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`), not runtime changes. The one exception is session files written by an older fork release; see [Upgrading](#upgrading).
 
 ## Install
 
