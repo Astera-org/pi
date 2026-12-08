@@ -1,10 +1,9 @@
 /**
  * Context accounting for extensions that rewrite context via the `context` event.
  *
- * An extension can replace the message array pi sends to the provider (see
- * `examples/extensions/skill-state.ts`, which collapses an O(T) transcript into an
- * O(1) prompt). That rewrite happens in `transformContext`, at the very end of the
- * agent loop - pi's own session keeps every message.
+ * An extension can replace the message array pi sends to the provider, collapsing an
+ * O(T) transcript into an O(1) prompt. That rewrite happens in `transformContext`, at
+ * the very end of the agent loop - pi's own session keeps every message.
  *
  * These tests pin how pi's compaction accounting behaves in that situation, because
  * a naive reading ("pi measures the raw transcript, so it will compact a history the
@@ -42,8 +41,8 @@ function assistant(text: string, overrides: Partial<AssistantMessage> = {}): Ass
 }
 
 /**
- * A transcript shaped like a long SKILL.state run: many accumulated steps, but every
- * assistant response was produced from a small rewritten prompt, so its usage is small.
+ * A long rewritten run: many accumulated steps, but every assistant response was
+ * produced from a small rewritten prompt, so its usage is small.
  */
 function longRewrittenRun(steps: number): AgentMessage[] {
 	const bulky = "x".repeat(4_000);

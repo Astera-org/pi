@@ -178,7 +178,6 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		sendMessage: notInitialized,
 		sendUserMessage: notInitialized,
 		appendEntry: notInitialized,
-		replaceTranscript: notInitialized,
 		appendUsage: notInitialized,
 		setSessionName: notInitialized,
 		getSessionName: notInitialized,
@@ -408,11 +407,6 @@ function createExtensionAPI(
 		appendEntry(customType: string, data?: unknown): void {
 			assertActive();
 			runtime.appendEntry(customType, data);
-		},
-
-		replaceTranscript(messages, options): void {
-			assertActive();
-			runtime.replaceTranscript(messages, options);
 		},
 
 		appendUsage(record: UsageRecord): void {

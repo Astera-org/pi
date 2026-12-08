@@ -1,19 +1,18 @@
 # FORK.md
 
-`Astera-org/pi` is a fork of [`earendil-works/pi`](https://github.com/earendil-works/pi). It carries a small number of capabilities upstream doesn't have, and periodically merges upstream to stay current.
+`Astera-org/pi` is a fork of [`earendil-works/pi`](https://github.com/earendil-works/pi). It carries a capability upstream doesn't have, and periodically merges upstream to stay current.
 
 ## Why this fork exists
 
-This fork adds two capabilities that don't exist in the upstream `@earendil-works/pi-coding-agent` extension API:
+This fork adds one capability that doesn't exist upstream:
 
-- **`pi.replaceTranscript(messages, options?)`** (`packages/coding-agent/src/core/extensions/types.ts`): lets an extension write a durable boundary into the session's transcript mid-turn — context construction stops at that point and uses the replacement `messages` on every future request, until a later boundary supersedes it. Unlike the `context` event, which only reshapes a single request, this is recorded in the session and survives reload and branch navigation. It's used by `Astera-org/pi-state` to bound a prompt with a durable summary instead of full history.
 - **Token-level logprobs in the `openai-completions` adapter** (`packages/ai/src/api/openai-completions.ts`, `packages/ai/src/types.ts`): `StreamOptions.logprobs`/`topLogprobs` and `TextContent.logprobs` let callers request and receive per-token logprobs from any provider routed through the shared `openai-completions` adapter (OpenAI, GLM/Z.AI, Kimi via Moonshot, Qwen, DeepSeek, and other OpenAI-compatible providers).
 
-Both were added in this fork's own commit history and are not present upstream.
+The fork used to carry a second capability, the extension API `pi.replaceTranscript(messages, options?)`, which wrote a durable boundary into the session transcript mid-turn. Its only consumer was retired, so the API and everything supporting it were removed; the fork no longer has it.
 
 ## How this differs from upstream day-to-day
 
-For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same everything else, plus the two extension-API/provider capabilities above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`), not runtime changes.
+For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`), not runtime changes.
 
 ## Install
 
