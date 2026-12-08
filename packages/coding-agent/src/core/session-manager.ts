@@ -164,6 +164,21 @@ export interface CustomMessageEntry<T = unknown> extends SessionEntryBase {
 	display: boolean;
 }
 
+/**
+ * A context boundary whose replacement messages stand in for everything before it.
+ *
+ * Only read: fork releases v0.85.1 through v1.0.0 wrote these from `pi.replaceTranscript()`,
+ * which is gone. Nothing writes them now, and a session resumed from such a file keeps the
+ * context it had before instead of putting the replaced history back in front of the model.
+ */
+export interface TranscriptEntry<T = unknown> extends SessionEntryBase {
+	type: "transcript";
+	messages: AgentMessage[];
+	reason?: string;
+	details?: T;
+	source?: string;
+}
+
 /** Content that an append-only context edit may replace without changing message metadata. */
 export type ContextEditableContent =
 	| UserMessage["content"]
@@ -191,7 +206,8 @@ export type SessionEntry =
 	| CustomMessageEntry
 	| ContextEditEntry
 	| LabelEntry
-	| SessionInfoEntry;
+	| SessionInfoEntry
+	| TranscriptEntry;
 
 /** Raw file entry (includes header) */
 export type FileEntry = SessionHeader | SessionEntry;
@@ -462,7 +478,15 @@ export function sessionEntryToContextMessages(entry: SessionEntry): AgentMessage
 		const summary = createCompactionSummaryMessage(entry.summary, entry.tokensBefore, entry.timestamp);
 		return entry.systemMessage ? [entry.systemMessage, summary] : [summary];
 	}
+	if (entry.type === "transcript") {
+		return entry.messages;
+	}
 	return [];
+}
+
+/** The entry types that end what the model sees: a compaction summary, or a legacy replacement. */
+export function isContextBoundaryEntry(entry: SessionEntry): entry is CompactionEntry | TranscriptEntry {
+	return entry.type === "compaction" || entry.type === "transcript";
 }
 
 /**
@@ -479,23 +503,30 @@ export function buildContextEntries(
 	byId?: Map<string, SessionEntry>,
 ): SessionEntry[] {
 	const path = buildSessionPath(entries, leafId, byId);
-	let compaction: CompactionEntry | null = null;
+	let boundary: CompactionEntry | TranscriptEntry | null = null;
 
 	for (const entry of path) {
-		if (entry.type === "compaction") {
-			compaction = entry;
+		if (isContextBoundaryEntry(entry)) {
+			boundary = entry;
 		}
 	}
 
-	if (!compaction) {
+	if (!boundary) {
 		return path;
 	}
 
-	const compactionIdx = path.findIndex((entry) => entry.id === compaction.id);
-	if (compactionIdx < 0) {
+	const boundaryIdx = path.findIndex((entry) => entry.id === boundary.id);
+	if (boundaryIdx < 0) {
 		return path;
 	}
 
+	// A legacy replacement replaces the whole path before it, so nothing is carried over.
+	if (boundary.type === "transcript") {
+		return path.slice(boundaryIdx);
+	}
+
+	const compaction = boundary;
+	const compactionIdx = boundaryIdx;
 	const contextEntries: SessionEntry[] = [compaction];
 	let foundFirstKept = false;
 	for (let i = 0; i < compactionIdx; i++) {

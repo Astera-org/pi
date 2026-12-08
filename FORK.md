@@ -29,7 +29,13 @@ npm install --ignore-scripts
 npm run build
 ```
 
-This builds `chord`, `tui`, `telemetry`, `ai`, `durable`, `agent`, `sqlite-node`, `protocol`, `client`, `server`, then `coding-agent`, producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
+This builds `telemetry`, `schema`, `chord`, `tui`, `codemode`, `mcp`, `ai`, `durable`, `env` and `agent`, then `coding-agent`, producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
+
+## Upgrading
+
+Every release this fork has published (v0.85.1, v0.86.1, v1.0.0) carried `pi.replaceTranscript(messages, options?)`, which let an extension write a durable boundary into a session: context construction stopped at that entry and used its messages instead of the history before it. That API is gone.
+
+Session files written by those releases can still contain `type: "transcript"` entries. Pi still reads them, so resuming such a session sends the model the same context as before the upgrade rather than the replaced history; the entries stay in the session for history, forking and branch navigation. Nothing writes them any more, so new sessions never contain them.
 
 ## Staying in sync
 

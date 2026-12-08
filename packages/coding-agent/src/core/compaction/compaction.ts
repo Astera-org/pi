@@ -28,6 +28,7 @@ import { convertToLlm } from "../messages.ts";
 import {
 	buildSessionProjection,
 	type CompactionEntry,
+	isContextBoundaryEntry,
 	type ProjectedSessionEntry,
 	type SessionEntry,
 	type SessionProjection,
@@ -862,7 +863,7 @@ export function prepareCompaction(
 	pathEntries: SessionEntry[],
 	settings: CompactionSettings,
 ): CompactionPreparation | undefined {
-	if (pathEntries.length > 0 && pathEntries[pathEntries.length - 1].type === "compaction") {
+	if (pathEntries.length > 0 && isContextBoundaryEntry(pathEntries[pathEntries.length - 1])) {
 		return undefined;
 	}
 
@@ -871,6 +872,10 @@ export function prepareCompaction(
 	const sourceEntries = projectedEntries.map((entry) => entry.sourceEntry);
 	// The newest compaction is projected first. Older compaction entries can still
 	// occur in its retained raw range, but their projected contribution is empty.
+	// A legacy replacement boundary is handled here too: buildContextEntries() already slices
+	// projectedEntries to start at the latest boundary of either type, so with a replacement
+	// boundary prevCompactionIndex stays -1 and boundaryStart is 0 - the boundary entry itself
+	// and everything after it are eligible for summarization, with no carried-over summary.
 	const prevCompactionIndex = projectedEntries.findIndex(
 		(entry) => entry.sourceEntry.type === "compaction" && entry.messages.length > 0,
 	);
