@@ -164,14 +164,6 @@ export interface CustomMessageEntry<T = unknown> extends SessionEntryBase {
 	display: boolean;
 }
 
-export interface TranscriptEntry<T = unknown> extends SessionEntryBase {
-	type: "transcript";
-	messages: AgentMessage[];
-	reason?: string;
-	details?: T;
-	source?: string;
-}
-
 /** Content that an append-only context edit may replace without changing message metadata. */
 export type ContextEditableContent =
 	| UserMessage["content"]
@@ -199,8 +191,7 @@ export type SessionEntry =
 	| CustomMessageEntry
 	| ContextEditEntry
 	| LabelEntry
-	| SessionInfoEntry
-	| TranscriptEntry;
+	| SessionInfoEntry;
 
 /** Raw file entry (includes header) */
 export type FileEntry = SessionHeader | SessionEntry;
@@ -471,14 +462,7 @@ export function sessionEntryToContextMessages(entry: SessionEntry): AgentMessage
 		const summary = createCompactionSummaryMessage(entry.summary, entry.tokensBefore, entry.timestamp);
 		return entry.systemMessage ? [entry.systemMessage, summary] : [summary];
 	}
-	if (entry.type === "transcript") {
-		return entry.messages;
-	}
 	return [];
-}
-
-export function isContextBoundaryEntry(entry: SessionEntry): entry is CompactionEntry | TranscriptEntry {
-	return entry.type === "compaction" || entry.type === "transcript";
 }
 
 /**
@@ -495,29 +479,23 @@ export function buildContextEntries(
 	byId?: Map<string, SessionEntry>,
 ): SessionEntry[] {
 	const path = buildSessionPath(entries, leafId, byId);
-	let boundary: CompactionEntry | TranscriptEntry | null = null;
+	let compaction: CompactionEntry | null = null;
 
 	for (const entry of path) {
-		if (isContextBoundaryEntry(entry)) {
-			boundary = entry;
+		if (entry.type === "compaction") {
+			compaction = entry;
 		}
 	}
 
-	if (!boundary) {
+	if (!compaction) {
 		return path;
 	}
 
-	const boundaryIdx = path.findIndex((entry) => entry.id === boundary.id);
-	if (boundaryIdx < 0) {
+	const compactionIdx = path.findIndex((entry) => entry.id === compaction.id);
+	if (compactionIdx < 0) {
 		return path;
 	}
 
-	if (boundary.type === "transcript") {
-		return path.slice(boundaryIdx);
-	}
-
-	const compaction = boundary;
-	const compactionIdx = boundaryIdx;
 	const contextEntries: SessionEntry[] = [compaction];
 	let foundFirstKept = false;
 	for (let i = 0; i < compactionIdx; i++) {
@@ -1342,24 +1320,6 @@ export class SessionManager {
 			usage,
 			fromHook,
 			...(systemMessage ? { systemMessage: { ...systemMessage, timestamp: new Date(timestamp).getTime() } } : {}),
-		};
-		this._appendEntry(entry);
-		return entry.id;
-	}
-
-	appendTranscript<T = unknown>(
-		messages: AgentMessage[],
-		options?: { reason?: string; details?: T; source?: string },
-	): string {
-		const entry: TranscriptEntry<T> = {
-			type: "transcript",
-			id: generateId(this.byId),
-			parentId: this.leafId,
-			timestamp: new Date().toISOString(),
-			messages: messages.slice(),
-			...(options?.reason === undefined ? {} : { reason: options.reason }),
-			...(options?.details === undefined ? {} : { details: options.details }),
-			...(options?.source === undefined ? {} : { source: options.source }),
 		};
 		this._appendEntry(entry);
 		return entry.id;
