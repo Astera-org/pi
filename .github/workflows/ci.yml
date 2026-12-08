@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   pull_request:
     branches: [main]
 
@@ -11,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-check-test:
+  build-check:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,12 +24,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fd-find ripgrep
-          sudo ln -s $(which fdfind) /usr/local/bin/fd
-
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
@@ -38,11 +33,90 @@ jobs:
       - name: Check
         run: npm run check
 
+      # The checkout has no tags; the released changelog sections are compared with a release tag.
+      # Releases are cut upstream, so the baseline is upstream's tag for the version this tree contains
+      # (packages/ai/package.json), not upstream's newest tag: a newer upstream release must not fail
+      # fork PRs that have not merged it yet. A fork-only version has no upstream tag and skips the check.
+      - name: Fetch the upstream release tag for the checked-out version
+        id: release-tag
+        env:
+          UPSTREAM: https://github.com/earendil-works/pi
+        run: |
+          tag="v$(node -p 'require("./packages/ai/package.json").version')"
+          # Exit code 2 means "no matching ref"; any other failure (network, auth) must fail the step.
+          rc=0
+          git ls-remote --exit-code --tags "$UPSTREAM" "refs/tags/$tag" > /dev/null || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            git fetch --depth=1 --no-tags "$UPSTREAM" "refs/tags/$tag:refs/tags/$tag"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 2 ]; then
+            echo "::notice::Upstream has no tag $tag (fork-only version); skipping the released changelog check."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::git ls-remote $UPSTREAM failed with exit code $rc while looking up tag $tag."
+            exit 1
+          fi
+
+      - name: Check released changelog sections
+        if: steps.release-tag.outputs.found == 'true'
+        run: npm run check:released-changelogs
+
+  # Tests are split across parallel jobs so the slowest suites do not run back to back.
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: coding-agent
+          - name: durable
+          - name: chord
+          - name: other
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # fd and ripgrep are used by coding-agent tools tests and tui autocomplete tests.
+      - name: Install system dependencies
+        if: matrix.name != 'durable' && matrix.name != 'chord'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build
+        run: npm run build
+
       - name: Build the pi-env daemon
+        if: matrix.name == 'other'
         run: npm run build:daemon --workspace packages/env
 
       - name: Test
-        run: npm test
+        env:
+          SUITE: ${{ matrix.name }}
+        run: |
+          if [ "$SUITE" != other ]; then
+            npm run test --workspace "packages/$SUITE"
+            exit 0
+          fi
+          # Every other workspace, so new packages are tested without editing this workflow.
+          args=()
+          for dir in packages/*/; do
+            case "$dir" in packages/coding-agent/ | packages/durable/ | packages/chord/) continue ;; esac
+            args+=(--workspace "${dir%/}")
+          done
+          npm run test:scripts
+          npm run test --if-present "${args[@]}"
 
   mcp-conformance:
     runs-on: ubuntu-latest

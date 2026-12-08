@@ -30,7 +30,7 @@ describe("AgentSession.replaceTranscript delivery", () => {
 		tempDir = join(tmpdir(), `pi-transcript-delivery-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 		mkdirSync(tempDir, { recursive: true });
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6")!;
 		const agent = new Agent({
 			streamFn: streamSimple,
 			initialState: { model, systemPrompt: "Test", tools: [] },
@@ -167,7 +167,7 @@ describe("AgentSession.replaceTranscript reaches the provider", () => {
 		tempDir = join(tmpdir(), `pi-transcript-provider-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 		mkdirSync(tempDir, { recursive: true });
 
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6")!;
 		const agent = new Agent({
 			streamFn: streamSimple,
 			initialState: { model, systemPrompt: "Test", tools: [] },
