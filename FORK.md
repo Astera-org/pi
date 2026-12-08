@@ -12,7 +12,7 @@ It was added in this fork's own commit history and is not present upstream.
 
 ## How this differs from upstream day-to-day
 
-For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same extension API, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`, `scripts/`) and small test adjustments in `packages/ai/test`, not runtime changes.
+For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same extension API, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`, `scripts/`) and a few test-only changes (adjustments in `packages/ai/test`, and `packages/coding-agent/test/context-rewriting-accounting.test.ts`, which pins upstream's context token estimate for extensions that rewrite context with the `context` event), not runtime changes.
 
 ## Install
 
@@ -29,7 +29,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-This builds `chord`, `tui`, `telemetry`, `ai`, `durable`, `agent`, `sqlite-node`, `protocol`, `client`, `server`, then `coding-agent`, producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
+This builds `telemetry`, `schema`, `chord`, `tui`, `codemode`, `mcp`, `ai`, `durable`, `env`, `agent`, then `coding-agent` (the order of the root `build` script), producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
 
 ## Staying in sync
 
