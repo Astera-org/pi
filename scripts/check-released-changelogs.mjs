@@ -6,7 +6,7 @@
  * A branch that adds an entry under `## [Unreleased]` and is merged after a release lands the entry under the release's
  * heading: the diff anchors on the lines around it, which the release left under `## [x.y.z]`. The newest tag's file
  * holds every released section as released, so one comparison per changelog covers them all.
- * CI runs this after fetching the newest tag; `npm run check` does not.
+ * CI runs this after fetching the tag of the checked-out version; `npm run check` does not.
  */
 
 import { execFileSync } from "node:child_process";

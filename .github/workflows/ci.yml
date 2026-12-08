@@ -33,16 +33,26 @@ jobs:
       - name: Check
         run: npm run check
 
-      # The checkout has no tags; the released changelog sections are compared with the newest release tag.
-      # Releases are cut upstream, so the baseline is upstream's newest tag, not this fork's.
-      - name: Fetch the newest upstream release tag
+      # The checkout has no tags; the released changelog sections are compared with a release tag.
+      # Releases are cut upstream, so the baseline is upstream's tag for the version this tree contains
+      # (packages/ai/package.json), not upstream's newest tag: a newer upstream release must not fail
+      # fork PRs that have not merged it yet. A fork-only version has no upstream tag and skips the check.
+      - name: Fetch the upstream release tag for the checked-out version
+        id: release-tag
         env:
           UPSTREAM: https://github.com/earendil-works/pi
         run: |
-          tag=$(git ls-remote --tags --sort=-v:refname "$UPSTREAM" 'v*.*.*' | grep -v '\^{}' | head -1 | sed 's#.*refs/tags/##')
-          git fetch --depth=1 "$UPSTREAM" "refs/tags/$tag:refs/tags/$tag"
+          tag="v$(node -p 'require("./packages/ai/package.json").version')"
+          if git ls-remote --exit-code --tags "$UPSTREAM" "refs/tags/$tag" > /dev/null; then
+            git fetch --depth=1 --no-tags "$UPSTREAM" "refs/tags/$tag:refs/tags/$tag"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Upstream has no tag $tag (fork-only version); skipping the released changelog check."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check released changelog sections
+        if: steps.release-tag.outputs.found == 'true'
         run: npm run check:released-changelogs
 
   # Tests are split across parallel jobs so the slowest suites do not run back to back.
