@@ -167,9 +167,10 @@ export interface CustomMessageEntry<T = unknown> extends SessionEntryBase {
 /**
  * A context boundary whose replacement messages stand in for everything before it.
  *
- * Only read: fork releases v0.85.1 through v1.0.0 wrote these from `pi.replaceTranscript()`,
- * which is gone. Nothing writes them now, and a session resumed from such a file keeps the
- * context it had before instead of putting the replaced history back in front of the model.
+ * Read-only: fork releases v0.85.1 through v1.0.0 wrote these from `pi.replaceTranscript()`,
+ * which is gone. No API creates one now, but a fork or a branch extraction copies the entries
+ * it carries, so a session file written today can still hold one. Resuming such a file keeps
+ * the context it had before instead of putting the replaced history in front of the model.
  */
 export interface TranscriptEntry<T = unknown> extends SessionEntryBase {
 	type: "transcript";

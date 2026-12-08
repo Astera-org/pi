@@ -35,7 +35,9 @@ This builds `telemetry`, `schema`, `chord`, `tui`, `codemode`, `mcp`, `ai`, `dur
 
 Every release this fork has published (v0.85.1, v0.86.1, v1.0.0) carried `pi.replaceTranscript(messages, options?)`, which let an extension write a durable boundary into a session: context construction stopped at that entry and used its messages instead of the history before it. That API is gone.
 
-Session files written by those releases can still contain `type: "transcript"` entries. Pi still reads them, so resuming such a session sends the model the same context as before the upgrade rather than the replaced history; the entries stay in the session for history, forking and branch navigation. Nothing writes them any more, so new sessions never contain them.
+Session files written by those releases can still contain `type: "transcript"` entries. Pi still reads them, so resuming such a session sends the model the same context as before the upgrade rather than the replaced history; the entries stay in the session for history, forking and branch navigation.
+
+No API creates such an entry any more. They survive only by being copied: forking a session, extracting a branch to its own file, or resuming and continuing one carries the entry into the new file, where it keeps bounding context the same way.
 
 ## Staying in sync
 

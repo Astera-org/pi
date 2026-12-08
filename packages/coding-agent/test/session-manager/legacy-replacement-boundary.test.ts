@@ -3,10 +3,11 @@
  *
  * Fork releases v0.85.1 through v1.0.0 wrote `type: "transcript"` entries from
  * `pi.replaceTranscript()`: context construction stopped at the newest such entry and used
- * its `messages` instead of everything before it. That API is gone, so nothing writes these
- * entries any more, but a session file from one of those releases can still be resumed.
- * These tests pin that resuming one keeps the context it had before, rather than putting the
- * replaced history back in front of the model.
+ * its `messages` instead of everything before it. That API is gone and no API creates one now,
+ * but a fork or a branch extraction copies the entries it carries, so a session file written
+ * today can still hold one. These tests pin that resuming such a file - including one a fork
+ * inherited - keeps the context it had before, rather than putting the replaced history back
+ * in front of the model.
  */
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
@@ -39,7 +40,6 @@ function replacement(id: string, parentId: string, text: string): TranscriptEntr
 	return { type: "transcript", id, parentId, timestamp: "2025-01-01T00:00:00Z", messages };
 }
 
-/** Writing the entries to a session file and reopening it is what resuming a session does. */
 let tempDir: string;
 let fileCount = 0;
 
@@ -51,11 +51,17 @@ afterEach(() => {
 	rmSync(tempDir, { recursive: true, force: true });
 });
 
-function resume(entries: SessionEntry[]): SessionEntry[] {
+/** Write the entries to a session file: what an older release left behind. */
+function writeSessionFile(entries: SessionEntry[]): string {
 	const file = join(tempDir, `session-${fileCount++}.jsonl`);
 	const header = { type: "session", version: 3, id: "session", timestamp: "2025-01-01T00:00:00Z", cwd: "/project" };
 	writeFileSync(file, [header, ...entries].map((entry) => JSON.stringify(entry)).join("\n"));
-	return SessionManager.open(file, tempDir).getEntries();
+	return file;
+}
+
+/** Resuming a session reopens its file. */
+function resume(entries: SessionEntry[]): SessionEntry[] {
+	return SessionManager.open(writeSessionFile(entries), tempDir).getEntries();
 }
 
 describe("resuming a session with a legacy replacement boundary", () => {
@@ -137,5 +143,38 @@ describe("resuming a session with a legacy replacement boundary", () => {
 		// replacement is what gets summarized once it is old enough.
 		expect(JSON.stringify(summarized)).not.toContain("BEFORE-BOUNDARY");
 		expect(summarized).toContainEqual({ role: "user", content: "the replacement", timestamp: 2 });
+	});
+});
+
+describe("a legacy replacement boundary in a session written after the API removal", () => {
+	const boundaryEntries = (): SessionEntry[] => [
+		msg("1", null, "before the boundary"),
+		replacement("2", "1", "the replacement"),
+		msg("3", "2", "after the boundary"),
+	];
+
+	const expectedContext = [
+		{ role: "user", content: "the replacement", timestamp: 2 },
+		{ role: "user", content: "after the boundary", timestamp: 1 },
+	];
+
+	it("is carried into a forked session file", () => {
+		const source = writeSessionFile(boundaryEntries());
+
+		const forked = SessionManager.forkFrom(source, tempDir, tempDir);
+
+		expect(forked.getEntries().filter((entry) => entry.type === "transcript")).toHaveLength(1);
+		expect(buildSessionContext(forked.getEntries(), forked.getLeafId()).messages).toEqual(expectedContext);
+	});
+
+	it("is carried into the file a branch extraction writes", () => {
+		const session = SessionManager.open(writeSessionFile(boundaryEntries()), tempDir);
+
+		const branchFile = session.createBranchedSession("3");
+
+		expect(branchFile).toBeDefined();
+		const branchEntries = SessionManager.open(branchFile!, tempDir).getEntries();
+		expect(branchEntries.filter((entry) => entry.type === "transcript")).toHaveLength(1);
+		expect(buildSessionContext(branchEntries, "3").messages).toEqual(expectedContext);
 	});
 });
