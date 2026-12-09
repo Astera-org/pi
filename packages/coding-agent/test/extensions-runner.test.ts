@@ -84,7 +84,6 @@ describe("ExtensionRunner", () => {
 		sendMessage: () => {},
 		sendUserMessage: () => {},
 		appendEntry: () => {},
-		replaceTranscript: () => {},
 		appendUsage: () => {},
 		setSessionName: () => {},
 		getSessionName: () => undefined,
