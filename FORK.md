@@ -1,19 +1,18 @@
 # FORK.md
 
-`Astera-org/pi` is a fork of [`earendil-works/pi`](https://github.com/earendil-works/pi). It carries a small number of capabilities upstream doesn't have, and periodically merges upstream to stay current.
+`Astera-org/pi` is a fork of [`earendil-works/pi`](https://github.com/earendil-works/pi). It carries one capability upstream doesn't have, and periodically merges upstream to stay current.
 
 ## Why this fork exists
 
-This fork adds two capabilities that don't exist in the upstream `@earendil-works/pi-coding-agent` extension API:
+This fork adds one capability that doesn't exist upstream:
 
-- **`pi.replaceTranscript(messages, options?)`** (`packages/coding-agent/src/core/extensions/types.ts`): lets an extension write a durable boundary into the session's transcript mid-turn — context construction stops at that point and uses the replacement `messages` on every future request, until a later boundary supersedes it. Unlike the `context` event, which only reshapes a single request, this is recorded in the session and survives reload and branch navigation. It's used by `Astera-org/pi-state` to bound a prompt with a durable summary instead of full history.
-- **Token-level logprobs in the `openai-completions` adapter** (`packages/ai/src/api/openai-completions.ts`, `packages/ai/src/types.ts`): `StreamOptions.logprobs`/`topLogprobs` and `TextContent.logprobs` let callers request and receive per-token logprobs from any provider routed through the shared `openai-completions` adapter (OpenAI, GLM/Z.AI, Kimi via Moonshot, Qwen, DeepSeek, and other OpenAI-compatible providers).
+- **Token-level logprobs in the `openai-completions` adapter** (`packages/ai/src/api/openai-completions.ts`, `packages/ai/src/api/simple-options.ts`, `packages/ai/src/types.ts`): `StreamOptions.logprobs`/`topLogprobs` and `TextContent.logprobs` let callers request and receive per-token logprobs from any provider routed through the shared `openai-completions` adapter (OpenAI, GLM/Z.AI, Kimi via Moonshot, Qwen, DeepSeek, and other OpenAI-compatible providers).
 
-Both were added in this fork's own commit history and are not present upstream.
+It was added in this fork's own commit history and is not present upstream.
 
 ## How this differs from upstream day-to-day
 
-For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same everything else, plus the two extension-API/provider capabilities above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`), not runtime changes.
+For a normal user, this is a drop-in replacement for upstream: same CLI, same config, same extension API, same everything else, plus the provider capability above. There is no other intentional behavioral divergence — the rest of this fork's own commits (on top of periodic upstream merges) are CI and repo-infrastructure changes (`.github/workflows/*`, `scripts/`) and test-only changes (adjustments in `packages/ai/test`, and `packages/coding-agent/test/context-rewriting-accounting.test.ts`, which pins pi's context token estimate for extensions that rewrite context with the `context` event), not runtime changes.
 
 ## Install
 
@@ -30,7 +29,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-This builds `chord`, `tui`, `telemetry`, `ai`, `durable`, `agent`, `sqlite-node`, `protocol`, `client`, `server`, then `coding-agent`, producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
+This builds `telemetry`, `schema`, `chord`, `tui`, `codemode`, `mcp`, `ai`, `durable`, `env`, `agent`, then `coding-agent` (the order of the root `build` script), producing the CLI entry point at `packages/coding-agent/dist/bundle/cli.js`. Run it directly with `node packages/coding-agent/dist/bundle/cli.js`, or `npm link` from `packages/coding-agent` to put `pi` on your `PATH`.
 
 ## Staying in sync
 
