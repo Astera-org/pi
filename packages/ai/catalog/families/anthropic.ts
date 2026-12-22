@@ -14,8 +14,9 @@ function stripPrefix(modelId: string): string {
 export function supportsClaudeMidConvoEffort(modelId: string): boolean {
 	const id = stripPrefix(modelId);
 	return (
-		/^claude-opus-(?:5|5[.-]5)(?:-\d{8})?$/.test(id) ||
-		/^claude-(?:sonnet|haiku)-5[.-]5(?:-\d{8})?$/.test(id) ||
+		/^claude-opus-5(?:[.-][56])?(?:-\d{8})?$/.test(id) ||
+		/^claude-sonnet-5[.-][56](?:-\d{8})?$/.test(id) ||
+		/^claude-haiku-5[.-]5(?:-\d{8})?$/.test(id) ||
 		/^claude-(?:fable|mythos)-5[.-][12](?:-\d{8})?$/.test(id)
 	);
 }
@@ -23,8 +24,9 @@ export function supportsClaudeMidConvoEffort(modelId: string): boolean {
 /** Models that accept system messages and tool changes after the conversation starts. */
 export function supportsClaudeMidConvoChanges(modelId: string): boolean {
 	return (
-		/^claude-opus-(?:4[.-]8|5(?:[.-]5)?)(?:-\d{8})?$/.test(modelId) ||
-		/^claude-(?:sonnet|haiku)-5[.-]5(?:-\d{8})?$/.test(modelId) ||
+		/^claude-opus-(?:4[.-]8|5(?:[.-][56])?)(?:-\d{8})?$/.test(modelId) ||
+		/^claude-sonnet-5[.-][56](?:-\d{8})?$/.test(modelId) ||
+		/^claude-haiku-5[.-]5(?:-\d{8})?$/.test(modelId) ||
 		/^claude-(?:fable|mythos)-5(?:[.-][12])?(?:-\d{8})?$/.test(modelId)
 	);
 }
@@ -100,22 +102,13 @@ export function applyClaudeFamilyRules(model: ChatModel, ctx: ProviderContext): 
 	if (idIncludesAny(model.id, XHIGH_AND_MAX_EFFORT)) mergeThinking(model, { xhigh: "xhigh", max: "max" });
 	if (model.id.includes("fable-5")) mergeThinking(model, { xhigh: "xhigh", max: "max" });
 	if (cannotTurnThinkingOff(model, ctx)) mergeThinking(model, { off: null });
-	// Claude Opus 4.7+, Sonnet 5, and Haiku 5.5 reject temperature on every host,
-	// including OpenAI-compatible gateways and Bedrock.
-	if (
-		idIncludesAny(model.id.toLowerCase(), TEMPERATURE_UNSUPPORTED) &&
-		(model.api === "anthropic-messages" ||
-			model.api === "openai-completions" ||
-			model.api === "bedrock-converse-stream")
-	) {
-		mergeCompat(model as Model<"anthropic-messages" | "openai-completions" | "bedrock-converse-stream">, {
-			supportsTemperature: false,
-		});
-	}
 	if (model.api !== "anthropic-messages") return;
 	const messagesModel = model as Model<"anthropic-messages">;
 	if (isClaudeLatestAlias(model.id) || idIncludesAny(model.id, ADAPTIVE_THINKING)) {
 		mergeCompat(messagesModel, { forceAdaptiveThinking: true });
+	}
+	if (idIncludesAny(model.id.toLowerCase(), TEMPERATURE_UNSUPPORTED)) {
+		mergeCompat(messagesModel, { supportsTemperature: false });
 	}
 }
 
@@ -141,7 +134,7 @@ function anthropicModelId(modelId: string): string {
 		.replace(/(\d)\.(\d)/g, "$1-$2");
 }
 
-/** models.dev may list Opus 5.5, Sonnet 5.5, and Haiku 5.5 before their effort metadata is complete. */
+/** models.dev may list Opus 5.5/5.6, Sonnet 5.5/5.6, and Haiku 5.5 before their effort metadata is complete. */
 export const CLAUDE_55_THINKING_LEVELS: ThinkingLevelMap = {
 	minimal: null,
 	low: "low",
